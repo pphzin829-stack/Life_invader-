@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Life Invader</title>
+  <style>
+    :root {
+      --azul: #1877f2;
+      --preto: #000;
+      --cinza-claro: #f0f2f5;
+      --cinza: #65676b;
+      --branco: #fff;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    body {
+      background: var(--cinza-claro);
+      color: #1c1e21;
+    }
+    .hidden { display: none; }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .logo {
+      text-align: center;
+      font-size: 32px;
+      font-weight: bold;
+      color: var(--azul);
+      margin: 30px 0;
+    }
+    .card {
+      background: var(--branco);
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .input {
+      width: 100%;
+      padding: 14px;
+      margin: 10px 0;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn-primary {
+      background: var(--azul);
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #166fe5;
+    }
+    .btn-dark {
+      background: var(--preto);
+      color: white;
+    }
+    .btn-dark:hover {
+      opacity: 0.9;
+    }
+    .nav {
+      display: flex;
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .profile-pic {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--azul);
+      margin: 0 auto 12px;
+      cursor: pointer;
+    }
+    .profile-name {
+      font-size: 20px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .stats {
+      text-align: center;
+      color: var(--cinza);
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .post {
+      background: white;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .post-header {
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .post-date {
+      font-size: 12px;
+      color: var(--cinza);
+      margin-bottom: 8px;
+    }
+    .post-media {
+      width: 100%;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+    .loading {
+      text-align: center;
+      padding: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Tela de Login -->
+  <div id="screen-login" class="container">
+    <div class="logo">Life Invader</div>
+    <div class="card">
+      <input type="text" id="login-username" class="input" placeholder="Nome de usuário" required />
+      <input type="password" id="login-password" class="input" placeholder="Senha" required />
+      <button class="btn btn-primary" onclick="login()">Entrar</button>
+    </div>
+  </div>
+
+  <!-- Tela de Carregamento -->
+  <div id="screen-loading" class="container hidden">
+    <div class="loading">
+      <div style="width:40px;height:40px;border:4px solid rgba(0,0,0,0.1);border-top:4px solid #1877f2;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto;"></div>
+      <p style="margin-top:16px;">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- Tela de Perfil -->
+  <div id="screen-profile" class="container hidden">
+    <div class="logo">Life Invader</div>
+    <div class="nav">
+      <button class="btn btn-dark" onclick="showScreen('profile')">Meu Perfil</button>
+      <button class="btn btn-dark" onclick="showScreen('feed')">Feed do Life Invader</button>
+    </div>
+
+    <img id="profile-pic" class="profile-pic" src="https://via.placeholder.com/120?text=Foto" alt="Foto" onclick="document.getElementById('pic-input').click()" />
+    <div id="profile-name" class="profile-name"></div>
+    <div id="profile-stats" class="stats">— seguindo · — seguidores</div>
+    <input type="file" id="pic-input" accept="image/*" style="display:none" onchange="updatePic(event)" />
+
+    <div class="card">
+      <textarea id="post-text" class="input" placeholder="O que você está pensando?" rows="3"></textarea>
+      <input type="file" id="post-media" accept="image/*,video/*" class="input" />
+      <button class="btn btn-primary" onclick="makePost()">Publicar</button>
+    </div>
+
+    <div id="user-posts"></div>
+  </div>
+
+  <!-- Tela de Feed Global -->
+  <div id="screen-feed" class="container hidden">
+    <div class="logo">Life Invader</div>
+    <div class="nav">
+      <button class="btn btn-dark" onclick="showScreen('profile')">Meu Perfil</button>
+      <button class="btn btn-dark" onclick="showScreen('feed')">Feed do Life Invader</button>
+    </div>
+    <h2 style="text-align:center; margin:20px 0; color:var(--azul);">Todas as postagens</h2>
+    <div id="global-posts"></div>
+  </div>
+
+  <script>
+    let currentUser = '';
+
+    // UTILS
+    const $ = (id) => document.getElementById(id);
+    const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+    const load = (key) => {
+      try { return JSON.parse(localStorage.getItem(key)) || null; }
+      catch(e) { return null; }
+    };
+
+    // LOGIN
+    function login() {
+      const user = $('login-username').value.trim();
+      if (!user) return alert('Digite um nome de usuário.');
+      currentUser = user;
+      save('user', user);
+      showScreen('loading');
+      setTimeout(() => showScreen('profile'), 800);
+    }
+
+    // NAVEGAÇÃO
+    function showScreen(screen) {
+      $('screen-login').classList.add('hidden');
+      $('screen-loading').classList.add('hidden');
+      $('screen-profile').classList.add('hidden');
+      $('screen-feed').classList.add('hidden');
+
+      if (screen === 'profile') {
+        if (!currentUser) return showScreen('login');
+        $('profile-name').textContent = currentUser;
+        const pic = load(`pic_${currentUser}`);
+        if (pic) $('profile-pic').src = pic;
+        updateStats();
+        renderPosts('user-posts', getPosts().filter(p => p.user === currentUser));
+        $('screen-profile').classList.remove('hidden');
+      } 
+      else if (screen === 'feed') {
+        if (!currentUser) return showScreen('login');
+        renderPosts('global-posts', getPosts());
+        $('screen-feed').classList.remove('hidden');
+      }
+      else if (screen === 'loading') {
+        $('screen-loading').classList.remove('hidden');
+      }
+      else {
+        $('screen-login').classList.remove('hidden');
+      }
+    }
+
+    // PERFIL
+    function updatePic(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const data = reader.result;
+        $('profile-pic').src = data;
+        save(`pic_${currentUser}`, data);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateStats() {
+      const following = load(`following_${currentUser}`) || [];
+      let followers = 0;
+      for (let key in localStorage) {
+        if (key.startsWith('following_')) {
+          const list = load(key);
+          if (list && list.includes(currentUser)) followers++;
+        }
+      }
+      $('profile-stats').textContent = `${following.length} seguindo · ${followers} seguidores`;
+    }
+
+    // POSTAGENS
+    function makePost() {
+      const text = $('post-text').value.trim();
+      const file = $('post-media').files[0];
+      if (!text && !file) return alert('Escreva algo ou envie uma mídia.');
+
+      const post = { user: currentUser, text, media: null, time: Date.now() };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          post.media = { data: reader.result, type: file.type.startsWith('video') ? 'video' : 'image' };
+          savePost(post);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        savePost(post);
+      }
+
+      $('post-text').value = '';
+      $('post-media').value = '';
+    }
+
+    function savePost(post) {
+      const posts = load('posts') || [];
+      posts.unshift(post);
+      save('posts', posts);
+      showScreen('profile');
+    }
+
+    function getPosts() {
+      return load('posts') || [];
+    }
+
+    function formatDate(timestamp) {
+      return new Date(timestamp).toLocaleString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function renderPosts(containerId, posts) {
+      const container = $(containerId);
+      container.innerHTML = '';
+      posts.forEach(post => {
+        const div = document.createElement('div');
+        div.className = 'post';
+        div.innerHTML = `
+          <div class="post-header">${post.user}</div>
+          <div class="post-date">${formatDate(post.time)}</div>
+          ${post.text ? `<p>${post.text}</p>` : ''}
+          ${post.media ? (post.media.type === 'video' 
+            ? `<video controls class="post-media"><source src="${post.media.data}" type="video/mp4"></video>`
+            : `<img src="${post.media.data}" class="post-media">`) : ''}
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // INICIALIZAÇÃO
+    window.onload = () => {
+      const saved = load('user');
+      if (saved) {
+        currentUser = saved;
+        showScreen('profile');
+      } else {
+        showScreen('login');
+      }
+    };
+  </script>
+</body>
+</html>
+<script>
+<!-- 🔍 BUSCA DE USUÁRIOS REAIS - TUDO EM UM SÓ CÓDIGO -->
+<div class="card" style="margin-top: 20px; background: #1e1e1e; border: none; padding: 16px; color: white;">
+  <div style="display: flex; align-items: center; background: #2a2a2a; border-radius: 20px; padding: 8px 16px; margin-bottom: 12px;">
+    <span style="color: #888; font-size: 18px; margin-right: 10px;">🔎</span>
+    <input
+      type="text"
+      id="search-real-user"
+      placeholder="Buscar usuários reais..."
+      style="flex: 1; background: transparent; border: none; color: white; font-size: 15px; outline: none;"
+    />
+  </div>
+
+  <div id="search-result-box" class="hidden" style="padding: 12px; background: #222; border-radius: 8px; margin-top: 8px;">
+    <div id="result-username" style="font-weight: bold; margin-bottom: 8px;"></div>
+    <button id="follow-btn" style="padding: 6px 12px; margin-right: 8px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;"></button>
+    <button id="chat-btn" style="padding: 6px 12px; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
+      💬 Chat Privado
+    </button>
+  </div>
+
+  <div id="search-not-found" class="hidden" style="padding: 12px; text-align: center; color: #ff6666; font-weight: bold; margin-top: 8px;">
+    Usuário não encontrado
+  </div>
+</div>
+
+<script>
+// Executa apenas quando a tela de perfil estiver visível
+if (document.getElementById('screen-profile') && !document.getElementById('screen-profile').classList.contains('hidden')) {
+  const currentUser = window.currentUser;
+
+  function $(id) { return document.getElementById(id); }
+  function save(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || null; }
+    catch(e) { return null; }
+  }
+
+  function getTodosUsuariosReais() {
+    const usuarios = new Set();
+    if (currentUser) usuarios.add(currentUser);
+    const posts = load('posts') || [];
+    posts.forEach(p => usuarios.add(p.user));
+    for (let key in localStorage) {
+      if (key.startsWith('following_')) {
+        const seguidos = load(key) || [];
+        seguidos.forEach(u => usuarios.add(u));
+      }
+    }
+    return Array.from(usuarios).filter(u => u && u.trim() !== '');
+  }
+
+  function updateResult(query) {
+    const resultBox = $('search-result-box');
+    const notFoundBox = $('search-not-found');
+    resultBox.classList.add('hidden');
+    notFoundBox.classList.add('hidden');
+
+    if (!query || query === currentUser) return;
+
+    const usuariosReais = getTodosUsuariosReais();
+    const usuario = usuariosReais.find(u => u.toLowerCase() === query.toLowerCase());
+
+    if (!usuario) {
+      notFoundBox.classList.remove('hidden');
+      return;
+    }
+
+    $('result-username').textContent = usuario;
+    const isFollowing = (load(`following_${currentUser}`) || []).includes(usuario);
+    const followBtn = $('follow-btn');
+    followBtn.textContent = isFollowing ? 'Deixar de seguir' : 'Seguir';
+    followBtn.style.backgroundColor = isFollowing ? '#555' : '#3498db';
+    followBtn.style.color = 'white';
+
+    followBtn.onclick = () => {
+      let lista = load(`following_${currentUser}`) || [];
+      const i = lista.indexOf(usuario);
+      if (i === -1) lista.push(usuario);
+      else lista.splice(i, 1);
+      save(`following_${currentUser}`, lista);
+
+      // Atualiza estatísticas do perfil
+      const following = load(`following_${currentUser}`) || [];
+      let followers = 0;
+      for (let key in localStorage) {
+        if (key.startsWith('following_')) {
+          const list = load(key);
+          if (list && list.includes(currentUser)) followers++;
+        }
+      }
+      document.getElementById('profile-stats').textContent = `${following.length} seguindo · ${followers} seguidores`;
+
+      updateResult(query); // atualiza botão
+    };
+
+    $('chat-btn').onclick = () => {
+      if (usuario === currentUser) {
+        alert('❌ Não é possível conversar consigo mesmo.');
+        return;
+      }
+      const msg = prompt(`💬 Escreva uma mensagem para ${usuario}:`);
+      if (msg && msg.trim()) {
+        alert(`✅ Mensagem enviada para ${usuario}!\n\n"${msg.trim()}"`);
+      }
+    };
+
+    resultBox.classList.remove('hidden');
+  }
+
+  // Inicia a busca ao digitar
+  const searchInput = $('search-real-user');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      updateResult(e.target.value.trim());
+    });
+  }
+}
+</script>
+
+<!-- 🔍 BUSCA COM MENSAGEM "usuário nao existente" -->
+<div style="text-align: center; margin: 20px 0;">
+  <div style="display: inline-block; width: 100%; max-width: 320px;">
+    <div style="display: flex; align-items: center; background: white; border-radius: 20px; padding: 8px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.1);">
+      <span style="margin-right: 10px; color: #65676b; font-size: 18px;">🔎</span>
+      <input
+        type="text"
+        id="search-real-user"
+        placeholder="Buscar usuários reais..."
+        style="flex: 1; border: none; outline: none; font-size: 15px;"
+      />
+    </div>
+    <div id="search-message" style="margin-top: 8px; font-size: 14px; font-weight: bold; min-height: 20px;"></div>
+  </div>
+</div>
+
+<script>
+if (document.getElementById('screen-profile') && !document.getElementById('screen-profile').classList.contains('hidden')) {
+  const currentUser = window.currentUser;
+  const $ = (id) => document.getElementById(id);
+  const load = (k) => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch(e) { return null; } };
+
+  function getUsuariosReais() {
+    const u = new Set();
+    if (currentUser) u.add(currentUser);
+    const posts = load('posts') || [];
+    posts.forEach(p => u.add(p.user));
+    for (let key in localStorage) {
+      if (key.startsWith('following_')) {
+        const seguidos = load(key) || [];
+        seguidos.forEach(n => u.add(n));
+      }
+    }
+    return Array.from(u).filter(n => n && n.trim());
+  }
+
+  $('search-real-user').addEventListener('input', function() {
+    const query = this.value.trim();
+    const msgDiv = $('search-message');
+    msgDiv.textContent = '';
+    msgDiv.style.color = '#65676b';
+
+    if (!query || query === currentUser) return;
+
+    const reais = getUsuariosReais();
+    const usuario = reais.find(u => u.toLowerCase() === query.toLowerCase());
+
+    if (!usuario) {
+      msgDiv.textContent = 'usuário nao existente';
+      msgDiv.style.color = '#e74c3c';
+      return;
+    }
+
+    // Se for real, mostra opções (opcional, mas útil)
+    msgDiv.innerHTML = `
+      <div style="background:#f0f2f5;padding:10px;border-radius:8px;margin-top:8px;">
+        <div style="font-weight:bold;margin-bottom:6px;">${usuario}</div>
+        <button onclick="seguirUsuario('${usuario}')" id="btn-follow" style="padding:5px 10px;margin-right:6px;border:none;border-radius:4px;font-size:13px;background:#1877f2;color:white;cursor:pointer;">Seguir</button>
+        <button onclick="chatPrivado('${usuario}')" style="padding:5px 10px;background:#3498db;color:white;border:none;border-radius:4px;font-size:13px;cursor:pointer;">💬 Chat</button>
+      </div>
+    `;
+  });
+
+  // Funções globais
+  window.seguirUsuario = function(usuario) {
+    alert('Funcionalidade de seguir ativada para: ' + usuario);
+    // Aqui você pode adicionar a lógica real depois
+  };
+
+  window.chatPrivado = function(usuario) {
+    if (usuario === currentUser) {
+      alert('❌ Não é possível conversar consigo mesmo.');
+      return;
+    }
+    const msg = prompt(`💬 Escreva uma mensagem para ${usuario}:`);
+    if (msg && msg.trim()) {
+      alert(`✅ Mensagem enviada para ${usuario}!\n\n"${msg.trim()}"`);
+    }
+  };
+}
+</script>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Configurações</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background-color: #121212;
+      color: white;
+      font-family: Arial, sans-serif;
+      height: 100vh;
+      position: relative;
+    }
+    .header {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      gap: 16px;
+      padding: 16px;
+      z-index: 10;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      font-size: 1.4rem;
+      color: white;
+      cursor: pointer;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: #1e1e1e;
+      color: white;
+      padding: 25px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 400px;
+      position: relative;
+    }
+    .modal h3 {
+      color: #4d90fe;
+      margin-bottom: 16px;
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 9px;
+      border-radius: 6px;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      color: white;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-top: 8px;
+      font-weight: bold;
+    }
+    .btn-save { background: #4d90fe; color: white; }
+    .btn-delete { background: #e53935; color: white; }
+    .close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ícones no canto superior direito (exatamente onde você marcou) -->
+  <div class="header">
+    <button class="icon-btn">site em desenvolvimento</button>
+    <button class="icon-btn"></button>
+    <button class="icon-btn" id="open-settings">⚙️</button>
+  </div>
+
+  <!-- Modal de configurações -->
+  <div class="modal" id="settings-modal">
+    <div class="modal-content">
+      <button class="close-btn" id="close-settings">×</button>
+      <h3>Configurações</h3>
+
+      <div class="form-group">
+        <label for="new-username">Novo nome:</label>
+        <input type="text" id="new-username" placeholder="Ex: João">
+      </div>
+
+      <div class="form-group">
+        <label for="new-password">Nova senha:</label>
+        <input type="password" id="new-password" placeholder="••••••••">
+      </div>
+
+      <div class="form-group">
+        <label for="confirm-password">Confirmar senha:</label>
+        <input type="password" id="confirm-password" placeholder="••••••••">
+      </div>
+
+      <button class="btn btn-save" onclick="saveSettings()">Salvar Alterações</button>
+      <button class="btn btn-delete" onclick="deleteAccount()">Excluir Conta</button>
+    </div>
+  </div>
+
+  <script>
+    const modal = document.getElementById('settings-modal');
+    const openBtn = document.getElementById('open-settings');
+    const closeBtn = document.getElementById('close-settings');
+
+    openBtn.onclick = () => modal.style.display = 'flex';
+    closeBtn.onclick = () => modal.style.display = 'none';
+    window.onclick = (e) => {
+      if (e.target === modal) modal.style.display = 'none';
+    };
+
+    function saveSettings() {
+      const name = document.getElementById('new-username').value.trim();
+      const pass = document.getElementById('new-password').value;
+      const confirm = document.getElementById('confirm-password').value;
+
+      if (pass && pass !== confirm) {
+        alert('As senhas não coincidem!');
+        return;
+      }
+
+      if (name || pass) {
+        alert('Configurações salvas com sucesso!');
+        modal.style.display = 'none';
+        // Aqui você integraria com seu backend
+      } else {
+        alert('Nada foi alterado.');
+      }
+    }
+
+    function deleteAccount() {
+      if (confirm('⚠️ Tem certeza? Sua conta será excluída permanentemente.')) {
+        alert('Conta excluída.');
+        modal.style.display = 'none';
+        // Aqui você chamaria sua função real de exclusão
+      }
+    }
+  </script>
+
+</body>
+</html>
